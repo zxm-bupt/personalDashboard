@@ -1,13 +1,14 @@
 name: Build Windows
 
+# Builds and uploads the installers as an artifact. Tags don't trigger this directly:
+# release.yml calls it (workflow_call) and publishes once both platforms succeed.
 on:
   workflow_dispatch:
+  workflow_call:
 
   push:
     branches:
       - main
-    tags:
-      - "v*"
 
 permissions:
   contents: read

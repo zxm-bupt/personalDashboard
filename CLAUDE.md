@@ -321,11 +321,36 @@ and `prefersReducedMotion()` bypasses the delay entirely.
 
 ## CI
 
-`.github/workflows/build-macos.yml` runs on push to `main`, on `v*` tags, and manually: `pnpm lint` then a
-Tauri build for `aarch64-apple-darwin`. Signing/notarization is skipped unless the `APPLE_*` secrets are set.
-Tagged builds publish the DMG as a GitHub release.
+Three workflows:
 
-The runner is pinned to `macos-26`, the newest GA arm64 image. GitHub supports only the two newest macOS images,
+- **`build-macos.yml`** — `pnpm lint`, then a Tauri build for `aarch64-apple-darwin`, uploading the DMG as an
+  artifact. Signing/notarization is skipped unless the `APPLE_*` secrets are set.
+- **`build-windows.yml`** — the same for `x86_64-pc-windows-msvc` on `windows-2025`, uploading the MSI and the
+  NSIS `-setup.exe`. Unsigned (SmartScreen warns on first run). The product name is Chinese, so
+  `tauri.conf.json` sets `bundle.windows.wix.language` to `zh-CN`: WiX defaults to code page 1252 and `light.exe`
+  aborts with `LGHT0311` otherwise. On failure it emits the last 60 lines of build output as an error
+  annotation, because job logs need an authenticated download but annotations are public.
+- **`release.yml`** — the only thing that runs on a `v*` tag. It calls both build workflows (`workflow_call`;
+  `secrets: inherit` for the Apple secrets), then a single `publish` job creates the Release. One publisher is
+  deliberate: two workflows each running `action-gh-release` on the same tag race to create the release and can
+  produce duplicates. Nothing is published unless both platforms build.
+
+The build workflows run on push to `main` and manually, **not** on tags — re-adding `tags` there would build
+every platform twice per release. `.github/scripts/collect-release-assets.sh` runs in `publish`: it fails unless
+the tag matches all three version files (so a tag pushed without a version bump publishes nothing), requires
+exactly one `.dmg`, `.msi` and `-setup.exe`, and renames them to ASCII
+(`personal-workbench_<version>_macos-arm64.dmg`, `…_windows-x64.msi`, `…_windows-x64-setup.exe`). Tauri strips
+the Chinese product name from the DMG (it came out as `_0.8.0_aarch64.dmg`), and GitHub rewrites non-ASCII asset
+names. The release flow (tag → both builds → publish) can only be exercised by pushing a real tag.
+
+A release that fails halfway leaves its tag behind. Before re-tagging, delete both the remote tag
+(`git push origin :refs/tags/vX.Y.Z`) and any draft or partial release for it.
+
+Runner labels are pinned (`macos-26`, `windows-2025`, `ubuntu-24.04`) rather than `*-latest`, so an image can't
+change under a release. `actionlint`'s built-in label list lags GitHub's
+[runner-images README](https://github.com/actions/runner-images); check the README when they disagree.
+
+`macos-26` is the newest GA arm64 image. GitHub supports only the two newest macOS images,
 so this label will be retired eventually, as `macos-14` was on 2026-11-02. macOS 27 has no `macos-27` label:
 from Xcode 27 on, GitHub names images by Xcode version (`xcode-27`), and that image was still marked preview
 when this was written — not suitable for the release pipeline. When a runner image is retired, the job is **cancelled

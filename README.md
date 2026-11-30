@@ -109,7 +109,7 @@ pnpm install
 pnpm tauri dev
 ```
 
-注意：NixOS 当前没有 GUI 时，Tauri 窗口无法直接显示。可以在有图形界面的 Linux/macOS 机器上运行，或者只通过 CI 构建 macOS 安装包。
+注意：NixOS 当前没有 GUI 时，Tauri 窗口无法直接显示。可以在有图形界面的 Linux/macOS 机器上运行，或者只通过 CI 构建 macOS、Windows 安装包。
 
 ### 构建 Linux 桌面端
 
@@ -118,25 +118,34 @@ nix-shell
 pnpm tauri:build
 ```
 
-### 构建 macOS 桌面端
+### 构建 macOS / Windows 安装包与发版
 
-本项目已经加入：
+GitHub Actions 里有三个工作流：
 
-```text
-.github/workflows/build-macos.yml
-```
+| 工作流 | 何时运行 | 做什么 |
+|---|---|---|
+| `Build macOS` | 推送到 `main`，或手动运行 | 构建 macOS ARM64 的 `.dmg` |
+| `Build Windows` | 推送到 `main`，或手动运行 | 构建 Windows x64 的 `.msi` 和 `-setup.exe` |
+| `Release` | 推送 `v*` tag | 同时构建两个平台，都成功后一起发布到 Release |
 
-推送到 GitHub 后：
+平时推送到 `main` 构建出的安装包在 Actions 页面对应运行的底部下载，不会发布到 Release。
 
-1. 在 Actions 页面手动运行 `Build macOS`
-2. 或者打标签，例如：
+发版时，先把三个版本号文件（`package.json`、`src-tauri/tauri.conf.json`、`src-tauri/Cargo.toml`）
+改成同一个新版本，提交推送后再打 tag：
 
 ```bash
-git tag v0.3.3
-git push origin v0.3.3
+git tag -a v0.8.1 -m "v0.8.1"
+git push origin v0.8.1
 ```
 
-3. GitHub Actions 会构建并上传 macOS ARM64 DMG
+Release 里会有三个文件：
+
+- `personal-workbench_<版本>_macos-arm64.dmg`：macOS
+- `personal-workbench_<版本>_windows-x64-setup.exe`：Windows，推荐
+- `personal-workbench_<版本>_windows-x64.msi`：Windows，适合需要 MSI 的场合
+
+tag 和版本号文件不一致，或者任一平台构建失败，都不会发布。安装包都没有签名：macOS 第一次打开时需要
+在「系统设置 → 隐私与安全性」里允许，Windows 第一次运行时会出现 SmartScreen 提示。
 
 ### SQLite 存储位置
 

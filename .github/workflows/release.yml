@@ -1,0 +1,46 @@
+name: Release
+
+# 推送 v* tag 时：先并行构建 macOS 和 Windows，两边都成功后，由一个任务把所有安装包
+# 一次性发布到同一个 Release。只有一个任务创建 Release，就不会出现两个构建同时创建、
+# 产生重复 Release 的问题；任何一个平台失败都不会发布。
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+jobs:
+  macos:
+    uses: ./.github/workflows/build-macos.yml
+    # 签名和公证用到的 APPLE_* secrets
+    secrets: inherit
+
+  windows:
+    uses: ./.github/workflows/build-windows.yml
+
+  publish:
+    needs: [macos, windows]
+    # 只跑 bash、node 和上传，用一个各方都确认可用的镜像即可
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      - name: Collect release assets
+        run: bash .github/scripts/collect-release-assets.sh "$GITHUB_REF_NAME" artifacts release
+
+      - name: Publish Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: release/*
+          fail_on_unmatched_files: true
