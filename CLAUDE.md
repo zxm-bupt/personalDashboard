@@ -321,32 +321,30 @@ and `prefersReducedMotion()` bypasses the delay entirely.
 
 ## CI
 
-Three workflows:
+This repo ships **macOS only**. The Windows app is a separate project (C# / WPF / .NET 10, its own repo) —
+don't add Windows targets, `#[cfg(target_os = "windows")]` branches or Windows bundle settings here. The Tauri
+build was tried on Windows (v0.8.1) and showed a black window under WebView2, which is why Windows moved out.
+Linux `cfg` branches stay: they are what `nix-shell` / `tauri dev` use for development.
+
+Two workflows:
 
 - **`build-macos.yml`** — `pnpm lint`, then a Tauri build for `aarch64-apple-darwin`, uploading the DMG as an
-  artifact. Signing/notarization is skipped unless the `APPLE_*` secrets are set.
-- **`build-windows.yml`** — the same for `x86_64-pc-windows-msvc` on `windows-2025`, uploading the MSI and the
-  NSIS `-setup.exe`. Unsigned (SmartScreen warns on first run). The product name is Chinese, so
-  `tauri.conf.json` sets `bundle.windows.wix.language` to `zh-CN`: WiX defaults to code page 1252 and `light.exe`
-  aborts with `LGHT0311` otherwise. On failure it emits the last 60 lines of build output as an error
-  annotation, because job logs need an authenticated download but annotations are public.
-- **`release.yml`** — the only thing that runs on a `v*` tag. It calls both build workflows (`workflow_call`;
-  `secrets: inherit` for the Apple secrets), then a single `publish` job creates the Release. One publisher is
-  deliberate: two workflows each running `action-gh-release` on the same tag race to create the release and can
-  produce duplicates. Nothing is published unless both platforms build.
+  artifact. Signing/notarization is skipped unless the `APPLE_*` secrets are set. Runs on push to `main` and
+  manually, **not** on tags — `release.yml` calls it (`workflow_call`), so adding `tags` here would build twice.
+- **`release.yml`** — the only thing that runs on a `v*` tag. It calls `build-macos.yml` (`secrets: inherit` for
+  the Apple secrets), then a `publish` job creates the Release. Kept as a separate job so publishing happens only
+  after the build passes and after `.github/scripts/collect-release-assets.sh` has checked it.
 
-The build workflows run on push to `main` and manually, **not** on tags — re-adding `tags` there would build
-every platform twice per release. `.github/scripts/collect-release-assets.sh` runs in `publish`: it fails unless
-the tag matches all three version files (so a tag pushed without a version bump publishes nothing), requires
-exactly one `.dmg`, `.msi` and `-setup.exe`, and renames them to ASCII
-(`personal-workbench_<version>_macos-arm64.dmg`, `…_windows-x64.msi`, `…_windows-x64-setup.exe`). Tauri strips
-the Chinese product name from the DMG (it came out as `_0.8.0_aarch64.dmg`), and GitHub rewrites non-ASCII asset
-names. The release flow (tag → both builds → publish) can only be exercised by pushing a real tag.
+`collect-release-assets.sh` fails unless the tag matches all three version files (so a tag pushed without a
+version bump publishes nothing) and exactly one `.dmg` was built, then renames it to
+`personal-workbench_<version>_macos-arm64.dmg`. Tauri strips the Chinese product name from the DMG (it came out
+as `_0.8.0_aarch64.dmg`), and GitHub rewrites non-ASCII asset names. The release flow can only be exercised by
+pushing a real tag.
 
 A release that fails halfway leaves its tag behind. Before re-tagging, delete both the remote tag
 (`git push origin :refs/tags/vX.Y.Z`) and any draft or partial release for it.
 
-Runner labels are pinned (`macos-26`, `windows-2025`, `ubuntu-24.04`) rather than `*-latest`, so an image can't
+Runner labels are pinned (`macos-26`, `ubuntu-24.04`) rather than `*-latest`, so an image can't
 change under a release. `actionlint`'s built-in label list lags GitHub's
 [runner-images README](https://github.com/actions/runner-images); check the README when they disagree.
 

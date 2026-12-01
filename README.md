@@ -109,7 +109,7 @@ pnpm install
 pnpm tauri dev
 ```
 
-注意：NixOS 当前没有 GUI 时，Tauri 窗口无法直接显示。可以在有图形界面的 Linux/macOS 机器上运行，或者只通过 CI 构建 macOS、Windows 安装包。
+注意：NixOS 当前没有 GUI 时，Tauri 窗口无法直接显示。可以在有图形界面的 Linux/macOS 机器上运行，或者只通过 CI 构建 macOS 安装包。
 
 ### 构建 Linux 桌面端
 
@@ -118,15 +118,16 @@ nix-shell
 pnpm tauri:build
 ```
 
-### 构建 macOS / Windows 安装包与发版
+### 构建 macOS 安装包与发版
 
-GitHub Actions 里有三个工作流：
+这个仓库只构建 macOS 桌面端。Windows 版是另一个独立项目（C# / WPF），不在这里构建。
+
+GitHub Actions 里有两个工作流：
 
 | 工作流 | 何时运行 | 做什么 |
 |---|---|---|
 | `Build macOS` | 推送到 `main`，或手动运行 | 构建 macOS ARM64 的 `.dmg` |
-| `Build Windows` | 推送到 `main`，或手动运行 | 构建 Windows x64 的 `.msi` 和 `-setup.exe` |
-| `Release` | 推送 `v*` tag | 同时构建两个平台，都成功后一起发布到 Release |
+| `Release` | 推送 `v*` tag | 构建 macOS，成功后发布到 Release |
 
 平时推送到 `main` 构建出的安装包在 Actions 页面对应运行的底部下载，不会发布到 Release。
 
@@ -138,14 +139,10 @@ git tag -a v0.8.1 -m "v0.8.1"
 git push origin v0.8.1
 ```
 
-Release 里会有三个文件：
+Release 里会有一个文件：`personal-workbench_<版本>_macos-arm64.dmg`。
 
-- `personal-workbench_<版本>_macos-arm64.dmg`：macOS
-- `personal-workbench_<版本>_windows-x64-setup.exe`：Windows，推荐
-- `personal-workbench_<版本>_windows-x64.msi`：Windows，适合需要 MSI 的场合
-
-tag 和版本号文件不一致，或者任一平台构建失败，都不会发布。安装包都没有签名：macOS 第一次打开时需要
-在「系统设置 → 隐私与安全性」里允许，Windows 第一次运行时会出现 SmartScreen 提示。
+tag 和版本号文件不一致，或者构建失败，都不会发布。安装包没有签名，第一次打开时需要
+在「系统设置 → 隐私与安全性」里允许。
 
 ### SQLite 存储位置
 
@@ -153,7 +150,6 @@ Tauri 版数据保存在系统应用数据目录：
 
 - macOS：`~/Library/Application Support/com.personal.workbench/workbench.sqlite3`
 - Linux：通常是 `~/.local/share/com.personal.workbench/workbench.sqlite3`
-- Windows：`%APPDATA%/com.personal.workbench/workbench.sqlite3`
 
 前端页面在浏览器中运行时仍然使用 localStorage；只有在 Tauri 窗口中运行时才会自动切换到 SQLite。
 
@@ -220,4 +216,4 @@ workbench.sqlite3
 
 - Web 端后续可以迁移到 IndexedDB / Dexie
 - 配置 macOS 签名和公证
-- 增加 Windows / Linux 打包流程
+- 增加 Linux 打包流程

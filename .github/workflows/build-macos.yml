@@ -1,7 +1,7 @@
 name: Build macOS
 
 # Builds and uploads the DMG as an artifact. Tags don't trigger this directly:
-# release.yml calls it (workflow_call) and publishes once both platforms succeed.
+# release.yml calls it (workflow_call) and publishes once the build succeeds.
 on:
   workflow_dispatch:
   workflow_call:

@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# 把两个平台的构建产物整理成发布用的文件。
+# 把 macOS 构建产物整理成发布用的文件。
 #
 #   collect-release-assets.sh <tag，如 v0.8.1> <下载的产物目录> <输出目录>
 #
 # 1. tag 必须和三个版本号文件一致：避免忘了升版本号就打 tag，发出一个安装包里版本号对不上的 Release。
-# 2. 每种安装包必须正好一个，少了或多了都直接失败，不发出缺文件的 Release。
+# 2. DMG 必须正好一个，少了或多了都直接失败，不发出缺文件的 Release。
 # 3. 换成 ASCII 文件名：应用名是中文，Tauri 生成的 DMG 名会被去掉成 `_0.8.0_aarch64.dmg`，
 #    GitHub 也会改写资源名里的非 ASCII 字符。
 set -euo pipefail
@@ -55,5 +55,3 @@ pick() {
 }
 
 pick '*.dmg' "personal-workbench_${VERSION}_macos-arm64.dmg"
-pick '*.msi' "personal-workbench_${VERSION}_windows-x64.msi"
-pick '*-setup.exe' "personal-workbench_${VERSION}_windows-x64-setup.exe"

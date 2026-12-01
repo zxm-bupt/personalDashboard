@@ -504,21 +504,6 @@ fn open_path_command(path: &Path) -> std::io::Result<std::process::Child> {
     Command::new("open").arg(path).spawn()
 }
 
-#[cfg(target_os = "windows")]
-fn open_url_command(url: &str) -> std::io::Result<std::process::Child> {
-    Command::new("cmd")
-        .args(["/C", "start", "", url])
-        .spawn()
-}
-
-#[cfg(target_os = "windows")]
-fn open_path_command(path: &Path) -> std::io::Result<std::process::Child> {
-    Command::new("cmd")
-        .args(["/C", "start", ""])
-        .arg(path)
-        .spawn()
-}
-
 #[cfg(all(unix, not(target_os = "macos")))]
 fn open_url_command(url: &str) -> std::io::Result<std::process::Child> {
     Command::new("xdg-open").arg(url).spawn()
