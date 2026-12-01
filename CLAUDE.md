@@ -90,6 +90,22 @@ inputs, a clock-out at or before the clock-in is treated as crossing midnight an
 `openedAt` timestamp once instead of calling `Date.now()` during render — oxlint's `react(purity)` rule flags
 that — and re-validates against the real clock on submit.
 
+### Check-in CSV export
+
+`src/data/checkinExport.ts` builds the CSV behind the 导出 CSV button in the Time page history header
+(month picker, default current month, or 全部). It must stay **byte-identical** to the Windows app's
+`Core/Domain/CheckinExport.cs`: UTF-8 BOM, CRLF, columns 日期/上班时间/下班时间/时长（小时）/补卡/时间重叠/备注,
+local `yyyy-MM-dd HH:mm`, open shifts count 0 h and are marked 未下班 (the retrospective rule above), overlap is
+computed over all live check-ins, and a 合计 row. `tests/checkinExport.test.ts` and the Windows test share one input
+and expected string (including a 0.125 h rounding tie) — change the format on both sides together.
+
+Files are saved through `saveExportFile()` (`src/lib/tauri.ts`): on desktop the dialog plugin's `save()` picks a
+path and the `write_export_file` command writes it (absolute `.csv` / `.json` paths only). WKWebView doesn't
+reliably honour `<a download>` (the old Blob-link 导出数据 was never confirmed to save anything on desktop), so
+don't go back to it there. The browser build still uses the Blob link.
+`src/data/checkinExport.ts` imports `../utils.ts`, which is why `utils.ts` must stay free of DOM types
+(`prefersReducedMotion` goes through `globalThis`): `tsconfig.server.json` type-checks `tests/` without the DOM lib.
+
 ### Dual persistence backend
 
 `src/data/workbenchRepository.ts` is the only place that branches on runtime:

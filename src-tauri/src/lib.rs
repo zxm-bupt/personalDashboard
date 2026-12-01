@@ -482,6 +482,22 @@ fn open_resource(kind: String, target: String) -> Result<(), String> {
     Ok(())
 }
 
+/// 导出文件（打卡 CSV、数据备份 JSON）写到用户在系统保存对话框里选的位置。
+/// 路径来自 `@tauri-apps/plugin-dialog` 的 `save()`；这里只接受绝对路径和 .csv / .json，
+/// 不给 webview 留一个能写任意文件的口子。
+#[tauri::command]
+fn write_export_file(path: String, contents: String) -> Result<(), String> {
+    let target = Path::new(&path);
+    let extension = target
+        .extension()
+        .and_then(|value| value.to_str())
+        .map(|value| value.to_ascii_lowercase());
+    if !target.is_absolute() || !matches!(extension.as_deref(), Some("csv") | Some("json")) {
+        return Err("只能导出到 .csv 或 .json 文件".to_string());
+    }
+    std::fs::write(target, contents).map_err(|error| format!("写入文件失败：{error}"))
+}
+
 #[tauri::command]
 fn open_external(url: String) -> Result<(), String> {
     let url = url.trim();
@@ -549,6 +565,7 @@ pub fn run() {
             get_os,
             open_resource,
             open_external,
+            write_export_file,
             tray::update_tray,
             alert::pomodoro_alert,
             sync::sync_get_config,

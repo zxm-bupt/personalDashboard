@@ -13,7 +13,7 @@ import {
   tombstone,
   updateLive,
 } from '../data/records'
-import { isTauri, openExternal } from '../lib/tauri'
+import { isTauri, openExternal, saveExportFile } from '../lib/tauri'
 import type { Checkin, ResourceInput, Task, TaskInput, TaskResource, TimeEntry, WorkbenchState } from '../types'
 import { createId, nowIso, toDateKey } from '../utils'
 
@@ -509,19 +509,19 @@ export function useWorkbench() {
     [markResourceOpened, removeResources],
   )
 
-  const exportData = useCallback(() => {
-    // 导出给人看的备份：不含墓碑和本机同步状态
+  const exportData = useCallback(async () => {
+    // 导出给人看的备份：不含墓碑和本机同步状态。桌面端弹保存对话框（WKWebView 不处理 <a download>）
     const { sync: _sync, ...exported } = state
     void _sync
-    const blob = new Blob([JSON.stringify(exported, null, 2)], { type: 'application/json' })
-    const url = URL.createObjectURL(blob)
-    const anchor = document.createElement('a')
-    anchor.href = url
-    anchor.download = `personal-workbench-${new Date().toISOString().slice(0, 10)}.json`
-    document.body.appendChild(anchor)
-    anchor.click()
-    anchor.remove()
-    URL.revokeObjectURL(url)
+    try {
+      await saveExportFile(
+        `personal-workbench-${new Date().toISOString().slice(0, 10)}.json`,
+        JSON.stringify(exported, null, 2),
+        { name: 'JSON', extension: 'json' },
+      )
+    } catch (error) {
+      window.alert(`导出失败：${error instanceof Error ? error.message : String(error)}`)
+    }
   }, [state])
 
   const clearAll = useCallback(() => {

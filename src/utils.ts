@@ -8,8 +8,11 @@ export const priorityMeta: Record<Priority, { label: string; rank: number }> = {
 }
 
 export function prefersReducedMotion(): boolean {
-  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false
-  return window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  // 不直接写 window：utils.ts 也被 Node 测试（tsconfig.server.json，无 DOM 类型）引用。
+  // 通过 g.matchMedia(...) 调用，this 仍是 globalThis（浏览器里就是 window）
+  const g = globalThis as { matchMedia?: (query: string) => { matches: boolean } }
+  if (typeof g.matchMedia !== 'function') return false
+  return g.matchMedia('(prefers-reduced-motion: reduce)').matches
 }
 
 export function createId(): string {

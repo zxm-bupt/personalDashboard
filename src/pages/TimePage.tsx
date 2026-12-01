@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { PomodoroTimer } from '../components/PomodoroTimer'
+import { checkinCsvFileName, checkinsToCsv, exportMonths } from '../data/checkinExport'
+import { saveExportFile } from '../lib/tauri'
 import type { PomodoroController } from '../hooks/usePomodoro'
 import type { Checkin, Task, TimeEntry } from '../types'
 import {
@@ -47,6 +49,24 @@ export function TimePage({
   onClearCheckins,
 }: TimePageProps) {
   const [now, setNow] = useState(() => Date.now())
+  const months = useMemo(() => exportMonths(checkins, new Date(now)), [checkins, now])
+  // '' = 全部；默认本月（exportMonths 总包含当前月份，排在最前）
+  const [exportMonth, setExportMonth] = useState<string | null>(null)
+  const selectedMonth = exportMonth ?? months[0]
+  const [exportMessage, setExportMessage] = useState('')
+
+  const exportCheckins = async () => {
+    const month = selectedMonth === '' ? null : selectedMonth
+    try {
+      const saved = await saveExportFile(checkinCsvFileName(month), checkinsToCsv(checkins, month), {
+        name: 'CSV 表格',
+        extension: 'csv',
+      })
+      setExportMessage(saved ? `已导出${month ? ` ${month} ` : '全部'}打卡记录` : '')
+    } catch (error) {
+      setExportMessage(`导出失败：${error instanceof Error ? error.message : String(error)}`)
+    }
+  }
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 1000)
@@ -276,8 +296,26 @@ export function TimePage({
             <p>
               最近 {checkins.length} 条
               {overlappingCheckins.size > 0 && ` · ${overlappingCheckins.size} 条时间重叠，请修改或删除其中一条`}
+              {exportMessage && ` · ${exportMessage}`}
             </p>
           </div>
+          <div className="section-actions">
+            <select
+              className="compact-select"
+              aria-label="导出范围"
+              value={selectedMonth}
+              onChange={(event) => setExportMonth(event.target.value)}
+            >
+              {months.map((month) => (
+                <option key={month} value={month}>
+                  {month.replace('-', ' 年 ')} 月
+                </option>
+              ))}
+              <option value="">全部</option>
+            </select>
+            <button type="button" className="button ghost small" onClick={() => void exportCheckins()}>
+              导出 CSV
+            </button>
           {checkins.length > 0 && (
             <button
               type="button"
@@ -291,6 +329,7 @@ export function TimePage({
               清空打卡
             </button>
           )}
+          </div>
         </div>
 
         {checkins.length > 0 ? (
