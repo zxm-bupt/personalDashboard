@@ -1,6 +1,13 @@
 import { useEffect, useMemo, useState } from 'react'
 import { PomodoroTimer } from '../components/PomodoroTimer'
-import { checkinCsvFileName, checkinsToCsv, exportMonths } from '../data/checkinExport'
+import {
+  checkinCsvFileName,
+  checkinPeriod,
+  checkinPeriodLabel,
+  checkinsToCsv,
+  checkinYears,
+  filterCheckinsByPeriod,
+} from '../data/checkinExport'
 import { saveExportFile } from '../lib/tauri'
 import type { PomodoroController } from '../hooks/usePomodoro'
 import type { Checkin, Task, TimeEntry } from '../types'
@@ -49,20 +56,29 @@ export function TimePage({
   onClearCheckins,
 }: TimePageProps) {
   const [now, setNow] = useState(() => Date.now())
-  const months = useMemo(() => exportMonths(checkins, new Date(now)), [checkins, now])
-  // '' = 全部；默认本月（exportMonths 总包含当前月份，排在最前）
-  const [exportMonth, setExportMonth] = useState<string | null>(null)
-  const selectedMonth = exportMonth ?? months[0]
+  // 打卡历史按年 / 月筛选，导出也用同一个范围。默认本月；'' 表示不限
+  const years = useMemo(() => checkinYears(checkins, new Date(now)), [checkins, now])
+  const [historyYear, setHistoryYear] = useState(() => `${new Date().getFullYear()}`)
+  const [historyMonth, setHistoryMonth] = useState(() => `${new Date().getMonth() + 1}`)
+  const period = checkinPeriod(historyYear, historyMonth)
+  const periodCheckins = useMemo(
+    () =>
+      // 拷贝一份再排序：period 为 null 时拿到的是 props 里的原数组，不能原地改
+      [...filterCheckinsByPeriod(checkins, period)].sort(
+        (a, b) => Date.parse(b.clockInAt) - Date.parse(a.clockInAt),
+      ),
+    [checkins, period],
+  )
+  const periodStats = useMemo(() => summarizeCompletedCheckins(periodCheckins), [periodCheckins])
   const [exportMessage, setExportMessage] = useState('')
 
   const exportCheckins = async () => {
-    const month = selectedMonth === '' ? null : selectedMonth
     try {
-      const saved = await saveExportFile(checkinCsvFileName(month), checkinsToCsv(checkins, month), {
+      const saved = await saveExportFile(checkinCsvFileName(period), checkinsToCsv(checkins, period), {
         name: 'CSV 表格',
         extension: 'csv',
       })
-      setExportMessage(saved ? `已导出${month ? ` ${month} ` : '全部'}打卡记录` : '')
+      setExportMessage(saved ? `已导出${checkinPeriodLabel(period)}的打卡记录` : '')
     } catch (error) {
       setExportMessage(`导出失败：${error instanceof Error ? error.message : String(error)}`)
     }
@@ -294,7 +310,8 @@ export function TimePage({
           <div>
             <h2>打卡历史</h2>
             <p>
-              最近 {checkins.length} 条
+              {checkinPeriodLabel(period)} 共 {periodCheckins.length} 条
+              {periodStats.days > 0 && ` · ${periodStats.days} 天 ${formatDuration(periodStats.totalSeconds)}`}
               {overlappingCheckins.size > 0 && ` · ${overlappingCheckins.size} 条时间重叠，请修改或删除其中一条`}
               {exportMessage && ` · ${exportMessage}`}
             </p>
@@ -302,16 +319,30 @@ export function TimePage({
           <div className="section-actions">
             <select
               className="compact-select"
-              aria-label="导出范围"
-              value={selectedMonth}
-              onChange={(event) => setExportMonth(event.target.value)}
+              aria-label="年份"
+              value={historyYear}
+              onChange={(event) => setHistoryYear(event.target.value)}
             >
-              {months.map((month) => (
-                <option key={month} value={month}>
-                  {month.replace('-', ' 年 ')} 月
+              {years.map((year) => (
+                <option key={year} value={year}>
+                  {year} 年
                 </option>
               ))}
-              <option value="">全部</option>
+              <option value="">全部年份</option>
+            </select>
+            <select
+              className="compact-select"
+              aria-label="月份"
+              value={historyYear ? historyMonth : ''}
+              disabled={!historyYear}
+              onChange={(event) => setHistoryMonth(event.target.value)}
+            >
+              <option value="">全年</option>
+              {Array.from({ length: 12 }, (_, index) => `${index + 1}`).map((month) => (
+                <option key={month} value={month}>
+                  {month} 月
+                </option>
+              ))}
             </select>
             <button type="button" className="button ghost small" onClick={() => void exportCheckins()}>
               导出 CSV
@@ -332,9 +363,9 @@ export function TimePage({
           </div>
         </div>
 
-        {checkins.length > 0 ? (
+        {periodCheckins.length > 0 ? (
           <ul className="simple-list">
-            {checkins.slice(0, 14).map((checkin) => (
+            {periodCheckins.map((checkin) => (
               <li key={checkin.id}>
                 <span>
                   {checkin.date} · {formatTime(checkin.clockInAt)}
@@ -374,7 +405,9 @@ export function TimePage({
             ))}
           </ul>
         ) : (
-          <p className="muted">还没有打卡记录。</p>
+          <p className="muted">
+            {checkins.length > 0 ? `${checkinPeriodLabel(period)}没有打卡记录。` : '还没有打卡记录。'}
+          </p>
         )}
       </section>
     </div>

@@ -92,8 +92,10 @@ that — and re-validates against the real clock on submit.
 
 ### Check-in CSV export
 
-`src/data/checkinExport.ts` builds the CSV behind the 导出 CSV button in the Time page history header
-(month picker, default current month, or 全部). It must stay **byte-identical** to the Windows app's
+`src/data/checkinExport.ts` builds the CSV behind the 导出 CSV button in the Time page history header.
+A **year + month** picker (全部年份 / 全年, default the current month) sets one `period` (null / `YYYY` /
+`YYYY-MM`, via `checkinPeriod`) that **both filters the history list and scopes the export**, so what you see is
+what you export. It must stay **byte-identical** to the Windows app's
 `Core/Domain/CheckinExport.cs`: UTF-8 BOM, CRLF, columns 日期/上班时间/下班时间/时长（小时）/补卡/时间重叠/备注,
 local `yyyy-MM-dd HH:mm`, open shifts count 0 h and are marked 未下班 (the retrospective rule above), overlap is
 computed over all live check-ins, and a 合计 row. `tests/checkinExport.test.ts` and the Windows test share one input

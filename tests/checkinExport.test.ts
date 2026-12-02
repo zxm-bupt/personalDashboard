@@ -1,6 +1,13 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { checkinCsvFileName, checkinsToCsv, exportMonths } from '../src/data/checkinExport.ts'
+import {
+  checkinCsvFileName,
+  checkinPeriod,
+  checkinPeriodLabel,
+  checkinsToCsv,
+  checkinYears,
+  filterCheckinsByPeriod,
+} from '../src/data/checkinExport.ts'
 import type { Checkin } from '../src/types.ts'
 
 // 和 Windows 版 tests/.../CheckinExportTests.cs 用同一组数据、同一份期望输出。
@@ -47,12 +54,36 @@ test('没有记录的月份只有表头和合计', () => {
   assert.equal(checkinsToCsv(CHECKINS, '2026-10'), HEADER + '合计,,,0.00,,,0 天\r\n')
 })
 
-test('可选月份：有记录的月份加上当前月份，新的在前', () => {
-  assert.deepEqual(exportMonths(CHECKINS, new Date(2027, 0, 15)), ['2027-01', '2026-12', '2026-11'])
-  assert.deepEqual(exportMonths([], new Date(2026, 11, 1)), ['2026-12'])
+test('导出某一年：等于该年所有月份', () => {
+  assert.equal(
+    checkinsToCsv(CHECKINS, '2026'),
+    HEADER + NOVEMBER + '2026-12-01,2026-12-01 09:00,2026-12-01 17:00,8.00,,是,\r\n' + '合计,,,23.88,,,5 天\r\n',
+  )
+  assert.equal(checkinsToCsv(CHECKINS, '2025'), HEADER + '合计,,,0.00,,,0 天\r\n')
 })
 
-test('文件名', () => {
+test('年份 + 月份合成范围，并按范围筛选列表', () => {
+  assert.equal(checkinPeriod('', ''), null)
+  assert.equal(checkinPeriod('', '11'), null)
+  assert.equal(checkinPeriod('2026', ''), '2026')
+  assert.equal(checkinPeriod('2026', '3'), '2026-03')
+  assert.equal(checkinPeriod('2026', '11'), '2026-11')
+  assert.deepEqual(filterCheckinsByPeriod(CHECKINS, '2026-11').map((c) => c.id).sort(), ['a', 'b', 'c', 'd', 'f'])
+  assert.deepEqual(filterCheckinsByPeriod(CHECKINS, '2026-12').map((c) => c.id), ['e'])
+  assert.equal(filterCheckinsByPeriod(CHECKINS, '2026').length, 6)
+  assert.equal(filterCheckinsByPeriod(CHECKINS, null).length, 6)
+})
+
+test('可选年份：有记录的年份加上今年，新的在前', () => {
+  assert.deepEqual(checkinYears(CHECKINS, new Date(2027, 0, 15)), ['2027', '2026'])
+  assert.deepEqual(checkinYears([], new Date(2026, 11, 1)), ['2026'])
+})
+
+test('文件名和范围说明', () => {
   assert.equal(checkinCsvFileName('2026-11'), '打卡记录_2026-11.csv')
+  assert.equal(checkinCsvFileName('2026'), '打卡记录_2026.csv')
   assert.equal(checkinCsvFileName(null), '打卡记录_全部.csv')
+  assert.equal(checkinPeriodLabel('2026-03'), '2026 年 3 月')
+  assert.equal(checkinPeriodLabel('2026'), '2026 年')
+  assert.equal(checkinPeriodLabel(null), '全部')
 })

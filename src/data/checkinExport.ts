@@ -14,16 +14,28 @@ import { durationSeconds, findOverlappingCheckinIds } from '../utils.ts'
  *   时长 = 整秒数 / 3600，保留两位小数。
  * - 时间重叠按全部打卡记录判断（和打卡历史里的标记一致），不只看导出的这个月。
  * - 按上班时间升序；最后一行“合计”：已完成记录的总时长、天数。
+ *
+ * 范围（period）：null = 全部，'YYYY' = 某年，'YYYY-MM' = 某月，按打卡记录的 date 筛选。
+ * 时间页的打卡历史列表和导出用同一个 period，看到的就是导出的。
  */
 
 export const CHECKIN_CSV_HEADER = ['日期', '上班时间', '下班时间', '时长（小时）', '补卡', '时间重叠', '备注']
 
-/** month 为 'YYYY-MM' 时只导出这个月（按打卡记录的 date），null 导出全部。 */
-export function checkinsToCsv(allLiveCheckins: Checkin[], month: string | null): string {
+/** 年份 + 月份（'' 表示不限）合成 period：都不限 → null，只有年 → 'YYYY'，年月 → 'YYYY-MM'。 */
+export function checkinPeriod(year: string, month: string): string | null {
+  if (!year) return null
+  return month ? `${year}-${month.padStart(2, '0')}` : year
+}
+
+export function filterCheckinsByPeriod(checkins: Checkin[], period: string | null): Checkin[] {
+  return period === null ? checkins : checkins.filter((checkin) => checkin.date.startsWith(`${period}-`))
+}
+
+export function checkinsToCsv(allLiveCheckins: Checkin[], period: string | null): string {
   const overlapping = findOverlappingCheckinIds(allLiveCheckins)
-  const selected = allLiveCheckins
-    .filter((checkin) => month === null || checkin.date.startsWith(`${month}-`))
-    .sort((a, b) => Date.parse(a.clockInAt) - Date.parse(b.clockInAt))
+  const selected = filterCheckinsByPeriod(allLiveCheckins, period).sort(
+    (a, b) => Date.parse(a.clockInAt) - Date.parse(b.clockInAt),
+  )
 
   let totalSeconds = 0
   const days = new Set<string>()
@@ -49,15 +61,22 @@ export function checkinsToCsv(allLiveCheckins: Checkin[], month: string | null):
   return `﻿${lines.map((line) => line.map(escapeCsv).join(',')).join('\r\n')}\r\n`
 }
 
-/** 有打卡记录的月份（新的在前），再加上当前月份，供选择导出范围。 */
-export function exportMonths(allLiveCheckins: Checkin[], now: Date = new Date()): string[] {
-  const months = new Set(allLiveCheckins.map((checkin) => checkin.date.slice(0, 7)))
-  months.add(`${now.getFullYear()}-${`${now.getMonth() + 1}`.padStart(2, '0')}`)
-  return [...months].sort().reverse()
+/** 有打卡记录的年份（新的在前），再加上今年，供年份下拉框使用。 */
+export function checkinYears(allLiveCheckins: Checkin[], now: Date = new Date()): string[] {
+  const years = new Set(allLiveCheckins.map((checkin) => checkin.date.slice(0, 4)))
+  years.add(`${now.getFullYear()}`)
+  return [...years].sort().reverse()
 }
 
-export function checkinCsvFileName(month: string | null): string {
-  return `打卡记录_${month ?? '全部'}.csv`
+export function checkinCsvFileName(period: string | null): string {
+  return `打卡记录_${period ?? '全部'}.csv`
+}
+
+/** period 的中文说明：全部 / 2026 年 / 2026 年 11 月。 */
+export function checkinPeriodLabel(period: string | null): string {
+  if (period === null) return '全部'
+  const [year, month] = period.split('-')
+  return month ? `${year} 年 ${Number(month)} 月` : `${year} 年`
 }
 
 function hours(seconds: number): string {
