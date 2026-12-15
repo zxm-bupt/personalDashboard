@@ -96,17 +96,12 @@ final class PinnedHTTPSTransport: NSObject, SyncTransport, URLSessionDelegate, @
               let trust = challenge.protectionSpace.serverTrust
         else { return (.performDefaultHandling, nil) }
 
-        // 只用粘贴的 CA 作为根，系统根证书不参与；主机名（IP）必须和证书一致
-        SecTrustSetPolicies(trust, SecPolicyCreateSSL(true, host as CFString))
-        SecTrustSetAnchorCertificates(trust, anchors as CFArray)
-        SecTrustSetAnchorCertificatesOnly(trust, true)
-        var error: CFError?
-        if SecTrustEvaluateWithError(trust, &error) {
-            return (.useCredential, URLCredential(trust: trust))
+        // 只信任粘贴的 CA；系统的 TLS 策略比另外两端严格，不通过时按同样的规则自己再验证一次
+        if let reason = CertificateVerification.check(trust: trust, anchors: anchors, host: host) {
+            problem.withLock { $0 = reason }
+            return (.cancelAuthenticationChallenge, nil)
         }
-        let reason = (error as Error?)?.localizedDescription ?? "未知原因"
-        problem.withLock { $0 = "证书不是由你粘贴的 CA 签发，或者证书里的地址和服务器地址不一致（\(reason)）" }
-        return (.cancelAuthenticationChallenge, nil)
+        return (.useCredential, URLCredential(trust: trust))
     }
 
     /// SHA-256 指纹，大写冒号分隔，和 openssl x509 -fingerprint -sha256 的输出一致，给用户核对。

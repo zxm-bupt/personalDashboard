@@ -41,6 +41,9 @@ Linux 上需要 Swift 工具链和 sqlite3 头文件；这个工作区的 Linux 
 - **打卡两条规则**：实时视角用 `summarizeCheckins`，回顾统计 / 历史 / 导出用 `summarizeCompleted`（没下班的记 0）。
 - 关窗口不退出（`applicationShouldTerminateAfterLastWindowClosed` 返回 false），退出只在菜单栏；番茄钟运行时
   `beginActivity` 关掉 App Nap，否则窗口关着时到点提醒会推迟。
+- **服务器证书校验**：先走系统的 TLS 策略；Apple 比 Windows / rustls 严格，自建 CA 签发的证书常被它以“证书不符合规格”拒绝，
+  所以不通过时由 `CertificateVerification` 按和另外两端**相同**的规则再验证（逐级验证签名、有效期、最终必须连到粘贴的 CA、
+  地址必须匹配），系统根证书始终不参与。改这里时三种用户场景都要想：Windows C#、旧 Tauri（rustls）、新 Swift。
 - 通知按钮：只有番茄钟停在那个阶段才开始（`startIfStopped(at:)`），防止旧通知开错阶段。
 
 ## 版本
