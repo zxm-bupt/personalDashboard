@@ -1,0 +1,38 @@
+name: Build macOS (SwiftUI)
+
+# swiftui 分支：Linux 上跑 WorkbenchCore 测试（快），macOS 上编译整个 App 并打 DMG（artifact）。
+# 合并到 main 后取代 build-macos.yml。
+on:
+  workflow_dispatch:
+  workflow_call:
+  push:
+    branches:
+      - swiftui
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-26
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Toolchain
+        run: |
+          swift --version
+          xcodebuild -version
+
+      - name: Test WorkbenchCore
+        run: swift test
+
+      - name: Build app and DMG
+        run: scripts/bundle-app.sh dist
+
+      - name: Upload DMG artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: personal-workbench-macos-arm64
+          path: dist/*.dmg
+          if-no-files-found: error
