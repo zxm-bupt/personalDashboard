@@ -85,7 +85,7 @@ private struct SyncSection: View {
                 Text(sync.message).font(.caption).foregroundStyle(.secondary)
             }
         } footer: {
-            Text("几台电脑通过你自己的服务器同步（macOS 和 Windows 版共用）。客户端只信任这里粘贴的 CA 证书，服务器必须是 HTTPS。令牌保存在钥匙串里。")
+            Text("几台电脑通过你自己的服务器同步（macOS 和 Windows 版共用）。客户端只信任这里粘贴的 CA 证书，服务器必须是 HTTPS。令牌保存在本机的数据库里（不使用钥匙串），不会同步到其他设备。")
                 .foregroundStyle(.secondary)
         }
         .onAppear { serverUrl = sync.config.serverUrl ?? "" }

@@ -35,7 +35,7 @@ Linux 上需要 Swift 工具链和 sqlite3 头文件；这个工作区的 Linux 
 - **时间**：全部用 Unix 毫秒 `Int64` + `Iso.format`（和 `toISOString()` 一致），日期键用本地时区（`DateKeys`）。
   不用 `DateFormatter` / `ISO8601DateFormatter`，避免区域设置影响。
 - **数据直接沿用旧 Tauri 版**：同一个 bundle id、`~/Library/Application Support/com.personal.workbench/workbench.sqlite3`、
-  同一套表结构和 settings 键、同一个钥匙串条目。`SQLiteRepository` 的建表语句和迁移和 `src-tauri/src/lib.rs` 逐字相同；
+  同一套表结构和 settings 键。`SQLiteRepository` 的建表语句和迁移和 `src-tauri/src/lib.rs` 逐字相同；
   新列只能加在新的迁移里、必须可空；settings 写 nil 一律删除键（value 是 NOT NULL）。
 - **删除只打墓碑、修改盖 updatedAt**（`RecordOps.updateLive` / `tombstone`），所有修改经过 `WorkbenchService.apply`。
 - **打卡两条规则**：实时视角用 `summarizeCheckins`，回顾统计 / 历史 / 导出用 `summarizeCompleted`（没下班的记 0）。
@@ -44,6 +44,10 @@ Linux 上需要 Swift 工具链和 sqlite3 头文件；这个工作区的 Linux 
 - **服务器证书校验**：先走系统的 TLS 策略；Apple 比 Windows / rustls 严格，自建 CA 签发的证书常被它以“证书不符合规格”拒绝，
   所以不通过时由 `CertificateVerification` 按和另外两端**相同**的规则再验证（逐级验证签名、有效期、最终必须连到粘贴的 CA、
   地址必须匹配），系统根证书始终不参与。改这里时三种用户场景都要想：Windows C#、旧 Tauri（rustls）、新 Swift。
+- **不使用钥匙串**（用户明确要求）：同步令牌手动填写，存在本机 settings 表 `sync_token`（`LocalTokenStore`）。
+  未签名版本每次更新签名都会变，钥匙串会反复弹授权框。不要再加回 Keychain。
+- **证书例外**：自己验证通过后必须 `SecTrustCopyExceptions` + `SecTrustSetExceptions` 再交给 URLSession，否则 URLSession
+  会对 trust 再评估一次、系统策略不通过就报 TLS 错误（-1200）。gen-cert.sh 签发的服务器证书有效期 1825 天，超过 Apple 的 825 天上限。
 - 通知按钮：只有番茄钟停在那个阶段才开始（`startIfStopped(at:)`），防止旧通知开错阶段。
 
 ## 版本

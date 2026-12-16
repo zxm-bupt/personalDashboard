@@ -37,3 +37,22 @@ final class MemoryTokens: SyncTokenStore {
         #expect(settings.view() == SyncConfigView(configured: false, serverUrl: nil, hasToken: false, hasCa: false))
     }
 }
+
+@MainActor @Suite struct LocalTokenStoreTests {
+    let dir = TempDirectory()
+
+    @Test func tokenIsStoredInTheSettingsTableAndSurvivesReopening() throws {
+        let token = String(repeating: "t", count: 40)
+        do {
+            let repository = try SQLiteRepository(path: dir.path())
+            let settings = SyncSettings(repository: repository, tokens: LocalTokenStore(repository: repository))
+            try settings.save(serverUrl: "https://1.2.3.4:8443", token: token, caPem: SyncSettingsTests.pem)
+        }
+        let reopened = try SQLiteRepository(path: dir.path())
+        #expect(reopened.getSetting("sync_token") == token)
+        let settings = SyncSettings(repository: reopened, tokens: LocalTokenStore(repository: reopened))
+        #expect(settings.view().configured)
+        try settings.clear()
+        #expect(reopened.getSetting("sync_token") == nil)
+    }
+}

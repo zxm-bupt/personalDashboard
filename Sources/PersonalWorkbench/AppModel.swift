@@ -70,7 +70,7 @@ final class AppModel {
         pomodoro = PomodoroTimer(clock: SystemClock.shared,
                                  loadSetting: { [repository] in repository.getSetting($0) },
                                  saveSetting: { [repository] in repository.setSetting($0, $1) })
-        sync = SyncController(workbench: service, repository: repository, tokens: KeychainTokenStore())
+        sync = SyncController(workbench: service, repository: repository, tokens: LocalTokenStore(repository: repository))
         startupError = failure
     }
 

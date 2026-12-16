@@ -75,7 +75,7 @@ final class SyncController {
         guard !running, manual || !paused else { return nil }
         guard let url = settings.serverUrl, let ca = settings.caPem, let token = settings.token else {
             phase = .error
-            message = "钥匙串里没有令牌，请在设置里重新填写"
+            message = "还没有填写令牌，请在设置里填写"
             return nil
         }
 

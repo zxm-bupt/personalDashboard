@@ -12,6 +12,10 @@ import WorkbenchCore
 ///   - 链上每张证书都在有效期内；
 ///   - 叶子证书里的地址（SAN 的 IP / 域名，没有 SAN 时看 CN）必须和服务器地址一致。
 /// 任何一步不通过都拒绝连接，系统根证书始终不参与。
+///
+/// 自己验证通过后，要给这个 trust 对象登记“例外”（SecTrustCopyExceptions / SetExceptions）再交给 URLSession：
+/// URLSession 会对返回的 trust 再评估一次，系统策略不通过就报 TLS 错误（-1200），即使代理已经接受了。
+/// 常见原因是服务器证书有效期超过 825 天——gen-cert.sh 签的是 1825 天，Windows 和 rustls 不限制，Apple 限制。
 enum CertificateVerification {
     /// 返回 nil 表示通过，否则是中文原因。
     static func check(trust: SecTrust, anchors: [SecCertificate], host: String) -> String? {
@@ -29,6 +33,15 @@ enum CertificateVerification {
         }
         if let failure = verifyChain(leaf: leaf, sent: Array(chain.dropFirst()), anchors: anchors) { return failure }
         if let failure = checkHost(leaf: leaf, host: host) { return failure }
+
+        // 3) 登记例外：只对这一份已经验证过的证书链生效（证书变了例外就失效），让系统评估也通过
+        guard let exceptions = SecTrustCopyExceptions(trust), SecTrustSetExceptions(trust, exceptions) else {
+            return "无法接受服务器证书（系统原因：\(systemReason)）"
+        }
+        var retryError: CFError?
+        guard SecTrustEvaluateWithError(trust, &retryError) else {
+            return "无法接受服务器证书（系统原因：\(systemReason)）"
+        }
         return nil
     }
 

@@ -1,9 +1,8 @@
 import Foundation
 
-/// 令牌的存取。App 里用钥匙串实现（service com.personal.workbench.sync / account token，和旧 Tauri 版相同），
-/// 测试里用内存实现。
+/// 令牌的存取。App 里用 LocalTokenStore（本机数据库，手动填写，不用钥匙串），测试里用内存实现。
 public protocol SyncTokenStore: AnyObject {
-    /// 只判断有没有，不读取内容：钥匙串读取内容可能弹出授权框，界面显示状态时不该触发。
+    /// 只判断有没有，界面显示状态用。
     func hasToken() -> Bool
     func readToken() -> String?
     func writeToken(_ token: String?) throws
@@ -17,7 +16,7 @@ public struct SyncConfigView: Equatable, Sendable {
     public var hasCa: Bool
 }
 
-/// 同步服务器配置：地址和 CA 证书存在 settings 表（键和旧 Tauri 版相同），令牌在钥匙串。
+/// 同步服务器配置：地址、CA 证书、令牌都存在本机 settings 表（键和旧 Tauri 版相同），不参与同步。
 @MainActor
 public final class SyncSettings {
     static let keyServerUrl = "sync_server_url"
