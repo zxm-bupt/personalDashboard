@@ -9,3 +9,6 @@ src-tauri/gen
 .build/
 .swiftpm/
 *.xcodeproj/
+
+# 本地 Claude Code 会话记录
+.claude/

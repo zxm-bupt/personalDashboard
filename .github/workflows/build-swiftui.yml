@@ -24,8 +24,17 @@ jobs:
           swift --version
           xcodebuild -version
 
+      # 测试日志要登录才能看：失败时把失败的测试和断言写成注解，在运行摘要页公开可见
       - name: Test WorkbenchCore
-        run: swift test
+        shell: bash
+        run: |
+          set -o pipefail
+          if ! swift test 2>&1 | tee test.log; then
+            grep -E "✘|error:|Expectation failed|recorded an issue" test.log | head -n 40 | while IFS= read -r line; do
+              echo "::error::${line}"
+            done
+            exit 1
+          fi
 
       - name: Build app and DMG
         run: scripts/bundle-app.sh dist
