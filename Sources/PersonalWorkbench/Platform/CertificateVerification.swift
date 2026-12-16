@@ -134,7 +134,7 @@ struct Certificate {
         self.tbs = Data(bytes[tbs.start..<tbs.end])
         // BIT STRING 的第一个字节是未用位数，固定为 0
         self.signature = Data(bytes[(signature.contentStart + 1)..<signature.end])
-        self.algorithm = DER.child(bytes, at: algorithmType.contentStart).flatMap { Self.algorithm(oid: bytes, at: $0) }
+        self.algorithm = DER.child(bytes, at: algorithmType.contentStart).flatMap { Self.signatureAlgorithm(oid: $0, bytes: bytes) }
     }
 
     /// 用签发者证书的公钥验证本证书的签名。
@@ -144,7 +144,7 @@ struct Certificate {
         return SecKeyVerifySignature(key, algorithm, tbs as CFData, signature as CFData, &error)
     }
 
-    private static func algorithm(oid: DER.Node, bytes: [UInt8]) -> SecKeyAlgorithm? {
+    private static func signatureAlgorithm(oid: DER.Node, bytes: [UInt8]) -> SecKeyAlgorithm? {
         guard oid.tag == 0x06 else { return nil }
         // OID 的每个分段是 base-128 变长编码（840、113549、10045 都占多个字节），
         // 第一个字节同时表示前两段：40 * 第一段 + 第二段
