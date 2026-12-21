@@ -38,5 +38,16 @@
 	-->
 	<key>NSUserNotificationAlertStyle</key>
 	<string>alert</string>
+	<!--
+		关闭 App Transport Security（ATS）。ATS 会在我们自己的证书校验之外再按系统规则检查一遍，
+		而同步服务器只有 IP、证书由自建 CA 签发，过不了它（ATS 的例外只能按域名配置，不支持 IP）。
+		安全性不受影响：同步请求的证书校验完全由 PinnedHTTPSTransport / CertificateVerification 负责，
+		只信任粘贴的 CA、地址必须一致，系统根证书不参与。应用里没有其他网络请求。
+	-->
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsArbitraryLoads</key>
+		<true/>
+	</dict>
 </dict>
 </plist>

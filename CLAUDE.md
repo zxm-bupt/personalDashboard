@@ -48,6 +48,8 @@ Linux 上需要 Swift 工具链和 sqlite3 头文件；这个工作区的 Linux 
   未签名版本每次更新签名都会变，钥匙串会反复弹授权框。不要再加回 Keychain。
 - **证书例外**：自己验证通过后必须 `SecTrustCopyExceptions` + `SecTrustSetExceptions` 再交给 URLSession，否则 URLSession
   会对 trust 再评估一次、系统策略不通过就报 TLS 错误（-1200）。gen-cert.sh 签发的服务器证书有效期 1825 天，超过 Apple 的 825 天上限。
+- **ATS 已关闭**（Info.plist `NSAllowsArbitraryLoads`）：服务器只有 IP + 自建 CA，ATS 的例外不支持 IP。证书校验全部由
+  `CertificateVerification` 负责（只信任粘贴的 CA）。以后加任何别的网络请求都要自己保证走 HTTPS。
 - 通知按钮：只有番茄钟停在那个阶段才开始（`startIfStopped(at:)`），防止旧通知开错阶段。
 
 ## 版本
