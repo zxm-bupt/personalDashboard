@@ -23,16 +23,30 @@ enum CertificateVerification {
         SecTrustSetPolicies(trust, SecPolicyCreateSSL(true, host as CFString))
         SecTrustSetAnchorCertificates(trust, anchors as CFArray)
         SecTrustSetAnchorCertificatesOnly(trust, true)
+        if let chain = SecTrustCopyCertificateChain(trust) as? [SecCertificate] {
+            for (index, certificate) in chain.enumerated() { SyncLog.write("  证书[\(index)] \(summary(certificate))") }
+        }
         var systemError: CFError?
-        if SecTrustEvaluateWithError(trust, &systemError) { return nil }
+        if SecTrustEvaluateWithError(trust, &systemError) {
+            SyncLog.write("  系统校验通过")
+            return nil
+        }
         let systemReason = (systemError as Error?)?.localizedDescription ?? "未知原因"
+        SyncLog.write("  系统校验不通过：\((systemError as Error?).map(SyncLog.describe) ?? "未知")")
 
         // 2) 自己验证（规则和另外两端相同）
         guard let chain = SecTrustCopyCertificateChain(trust) as? [SecCertificate], let leaf = chain.first else {
             return "服务器没有提供证书"
         }
-        if let failure = verifyChain(leaf: leaf, sent: Array(chain.dropFirst()), anchors: anchors) { return failure }
-        if let failure = checkHost(leaf: leaf, host: host) { return failure }
+        if let failure = verifyChain(leaf: leaf, sent: Array(chain.dropFirst()), anchors: anchors) {
+            SyncLog.write("  自己校验不通过：\(failure)")
+            return failure
+        }
+        if let failure = checkHost(leaf: leaf, host: host) {
+            SyncLog.write("  自己校验不通过：\(failure)")
+            return failure
+        }
+        SyncLog.write("  自己校验通过（签名链连到粘贴的 CA、有效期内、地址一致），登记例外")
 
         // 3) 登记例外：只对这一份已经验证过的证书链生效（证书变了例外就失效），让系统评估也通过
         guard let exceptions = SecTrustCopyExceptions(trust), SecTrustSetExceptions(trust, exceptions) else {
@@ -40,9 +54,25 @@ enum CertificateVerification {
         }
         var retryError: CFError?
         guard SecTrustEvaluateWithError(trust, &retryError) else {
+            SyncLog.write("  登记例外后系统校验仍不通过：\((retryError as Error?).map(SyncLog.describe) ?? "未知")")
             return "无法接受服务器证书（系统原因：\(systemReason)）"
         }
+        SyncLog.write("  登记例外后系统校验通过")
         return nil
+    }
+
+    /// 证书摘要：主题、签发者、有效期和有效天数（写日志用）。
+    private static func summary(_ certificate: SecCertificate) -> String {
+        let subject = SecCertificateCopySubjectSummary(certificate) as String? ?? "?"
+        var error: Unmanaged<CFError>?
+        let values = SecCertificateCopyValues(certificate, [kSecOIDX509V1ValidityNotBefore, kSecOIDX509V1ValidityNotAfter] as CFArray,
+                                              &error) as? [String: Any]
+        func date(_ key: CFString) -> Date? { (values?[key as String] as? [String: Any])?["value"] as? Date }
+        guard let start = date(kSecOIDX509V1ValidityNotBefore), let end = date(kSecOIDX509V1ValidityNotAfter) else {
+            return subject
+        }
+        let days = Int(end.timeIntervalSince(start) / 86_400)
+        return "\(subject)，有效期 \(start.formatted(date: .numeric, time: .omitted)) – \(end.formatted(date: .numeric, time: .omitted))（\(days) 天）"
     }
 
     // MARK: - 证书链

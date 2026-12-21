@@ -76,8 +76,16 @@ private struct SyncSection: View {
             }
             .disabled(busy)
             if !message.isEmpty {
-                Text(message).font(.callout).foregroundStyle(.secondary)
+                Text(message).font(.callout).foregroundStyle(.secondary).textSelection(.enabled)
             }
+            Button("在访达中显示同步日志", systemImage: "doc.text.magnifyingglass") {
+                if FileManager.default.fileExists(atPath: SyncLog.url.path) {
+                    NSWorkspace.shared.activateFileViewerSelecting([SyncLog.url])
+                } else {
+                    message = "还没有同步日志（同步或测试连接一次后生成）"
+                }
+            }
+            .buttonStyle(.link)
         } header: {
             HStack {
                 Text("多设备同步")

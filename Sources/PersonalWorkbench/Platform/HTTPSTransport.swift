@@ -61,22 +61,26 @@ final class PinnedHTTPSTransport: NSObject, SyncTransport, URLSessionDelegate, @
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         request.setValue("personal-workbench-macos/1", forHTTPHeaderField: "User-Agent")
         problem.withLock { $0 = nil }
+        // 日志里只记方法和地址，从不记录令牌
+        SyncLog.write("\(request.httpMethod ?? "GET") \(request.url?.absoluteString ?? "")")
 
         let data: Data, response: URLResponse
         do {
             (data, response) = try await session.data(for: request)
         } catch let error as URLError {
+            SyncLog.write("  请求失败：\(SyncLog.describe(error))")
             if let detail = problem.withLock({ $0 }) { throw SyncError("服务器证书校验失败：\(detail)") }
             switch error.code {
             case .timedOut: throw SyncError("连接服务器超时")
             case .serverCertificateUntrusted, .serverCertificateHasBadDate, .serverCertificateNotYetValid,
                  .serverCertificateHasUnknownRoot, .secureConnectionFailed:
-                throw SyncError("服务器证书校验失败：\(error.localizedDescription)")
+                throw SyncError("TLS 连接失败（错误 \(error.code.rawValue)）。详细信息见 \(SyncLog.url.path)")
             default: throw SyncError("连接不上服务器：\(error.localizedDescription)")
             }
         }
 
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        SyncLog.write("  HTTP \(status)")
         let json = try? JSON.parse(data)
         let serverMessage = json?.objectValue?["message"]?.stringValue ?? ""
         switch status {
@@ -95,6 +99,7 @@ final class PinnedHTTPSTransport: NSObject, SyncTransport, URLSessionDelegate, @
         guard challenge.protectionSpace.authenticationMethod == NSURLAuthenticationMethodServerTrust,
               let trust = challenge.protectionSpace.serverTrust
         else { return (.performDefaultHandling, nil) }
+        SyncLog.write("  校验服务器证书（\(host)）")
 
         // 只信任粘贴的 CA；系统的 TLS 策略比另外两端严格，不通过时按同样的规则自己再验证一次
         if let reason = CertificateVerification.check(trust: trust, anchors: anchors, host: host) {
