@@ -115,20 +115,15 @@ final class AppModel {
         }
     }
 
-    /// 前台（窗口可见、是当前活动应用）弹应用内提醒并响一声；后台发系统通知。两种情况都留着应用内提醒，
-    /// 回到窗口时可以一键开始下一阶段。文案都来自 PhaseCompleted.describe()。
+    /// 不论前台后台都只发系统通知，在通知里选「开始休息 / 开始专注」（用户要求，不弹应用内窗口）。
+    /// 只有通知没授权或被关掉时才退回应用内提醒 + 提示音，否则到点了用户什么都看不到。
+    /// 文案都来自 PhaseCompleted.describe()。
     private func phaseCompleted(_ completed: PhaseCompleted) {
-        pendingAlert = completed
-        if isForeground {
+        notifications.send(completed) { [weak self] delivered in
+            guard !delivered, let self else { return }
+            self.pendingAlert = completed
             NSSound(named: "Glass")?.play()
-        } else {
-            notifications.send(completed)
         }
-    }
-
-    var isForeground: Bool {
-        guard NSApp.isActive, let window = NSApp.keyWindow else { return false }
-        return window.isVisible && !window.isMiniaturized
     }
 
     func showMainWindow() {

@@ -58,6 +58,8 @@ Linux 上需要 Swift 工具链和 sqlite3 头文件；这个工作区的 Linux 
 - **ATS 已关闭**（Info.plist `NSAllowsArbitraryLoads`）：服务器只有 IP + 自建 CA，ATS 的例外不支持 IP；证书合规时
   URLSession 仍报 TLS 错误（-1200），关掉 ATS 后才通（v0.9.1 的修复，原因在 `logs/sync.log` 里可查）。证书校验全部由
   `CertificateVerification` 负责（只信任粘贴的 CA）。以后加任何别的网络请求都要自己保证走 HTTPS。
+- **番茄钟到点只发系统通知**（用户要求，前台也一样，`willPresent` 返回 banner），在通知里选下一阶段；
+  只有通知没授权 / 被关掉时才退回应用内 alert + 提示音。每条通知用新 identifier（同一个会替换旧通知、不再弹横幅）。
 - 通知按钮：只有番茄钟停在那个阶段才开始（`startIfStopped(at:)`），防止旧通知开错阶段。
 
 ## 同步服务器（server/）

@@ -3,7 +3,7 @@ import Foundation
 import UserNotifications
 import WorkbenchCore
 
-/// 番茄钟到点的系统通知（应用在后台时用）。带一个“开始休息 / 开始专注”按钮：
+/// 番茄钟到点的系统通知（前台、后台都用；用户要求在通知里选择，不弹应用内窗口）。带一个“开始休息 / 开始专注”按钮：
 /// 点按钮直接开始下一阶段、不打开窗口；点通知本体才打开窗口。
 /// 按钮文字随方向不同，所以注册两个类别。只有通知样式为“提醒”时 macOS 才显示按钮（Info.plist 默认设为提醒）。
 @MainActor
@@ -30,7 +30,26 @@ final class NotificationManager: NSObject, UNUserNotificationCenterDelegate {
         center.requestAuthorization(options: [.alert, .sound]) { _, _ in }
     }
 
-    func send(_ completed: PhaseCompleted) {
+    /// 发送通知；completion 回报是否真的能显示（没授权 / 关掉了通知时为 false，调用方退回应用内提醒，
+    /// 否则这次到点用户什么都看不到）。
+    func send(_ completed: PhaseCompleted, completion: @escaping @MainActor (Bool) -> Void) {
+        Task { @MainActor in
+            let settings = await UNUserNotificationCenter.current().notificationSettings()
+            let allowed = settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional
+            guard allowed, settings.alertSetting == .enabled else {
+                completion(false)
+                return
+            }
+            do {
+                try await UNUserNotificationCenter.current().add(request(for: completed))
+                completion(true)
+            } catch {
+                completion(false)
+            }
+        }
+    }
+
+    private func request(for completed: PhaseCompleted) -> UNNotificationRequest {
         let text = completed.describe()
         let content = UNMutableNotificationContent()
         content.title = text.title
@@ -38,8 +57,8 @@ final class NotificationManager: NSObject, UNUserNotificationCenterDelegate {
         content.sound = .default
         content.categoryIdentifier = completed.next == .focus ? Self.categoryToFocus : Self.categoryToBreak
         content.userInfo = [Self.phaseKey: PomodoroTimer.phaseToken(completed.next)]
-        let request = UNNotificationRequest(identifier: "pomodoro", content: content, trigger: nil)
-        UNUserNotificationCenter.current().add(request)
+        // 每次用新的 identifier：同一个 identifier 会替换掉通知中心里的旧通知，前台时可能不再弹出横幅
+        return UNNotificationRequest(identifier: "pomodoro-\(UUID().uuidString)", content: content, trigger: nil)
     }
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
@@ -55,9 +74,10 @@ final class NotificationManager: NSObject, UNUserNotificationCenterDelegate {
         }
     }
 
+    /// 应用在前台时也照常显示通知（默认前台不显示）。
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async
         -> UNNotificationPresentationOptions {
-        [.banner, .sound]
+        [.banner, .list, .sound]
     }
 }
 #endif
