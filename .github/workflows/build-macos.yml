@@ -1,18 +1,40 @@
 name: Build macOS
 
-# 推送到 main 或手动运行：测试同步服务器（Linux）和 WorkbenchCore，编译 SwiftUI 应用并打 DMG（artifact）。
-# 打 tag 时不直接触发：release.yml 通过 workflow_call 调用它，构建通过后再发布。
+# 发布由版本号驱动，不需要手动打 tag（和 Windows 仓库相同）：
+#   - 推送到 main，且 App/Info.plist 的版本号还没发布过 → 测试、构建、打 v<版本号> tag、发布 Release
+#   - 版本号没变（tag 已存在）→ 只测试和构建（DMG 在 artifact 里）
+#   - 版本号低于已发布的最新版本 → 失败
+# 规则在 .github/scripts/release-version.sh。版本号和 Windows 版保持一致。
 on:
-  workflow_dispatch:
-  workflow_call:
   push:
-    branches:
-      - main
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+# 同一时间只跑一个 main 上的流程，避免两次推送抢着发布同一个版本
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
 
 jobs:
+  version:
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+      tag: ${{ steps.check.outputs.tag }}
+      release: ${{ steps.check.outputs.release }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # 需要全部 tag 来判断这个版本发没发过
+
+      - name: Decide release
+        id: check
+        run: bash .github/scripts/release-version.sh "$GITHUB_EVENT_NAME" "$GITHUB_REF"
+
   server:
     runs-on: ubuntu-24.04
     defaults:
@@ -37,6 +59,7 @@ jobs:
         run: node --test "test/**/*.test.ts"
 
   build:
+    needs: version
     # 最新的 GA arm64 镜像；固定标签而不用 macos-latest，避免镜像（和 Xcode）在发布中途变化
     runs-on: macos-26
     steps:
@@ -69,3 +92,31 @@ jobs:
           name: personal-workbench-macos-arm64
           path: dist/*.dmg
           if-no-files-found: error
+
+  release:
+    needs: [version, server, build]
+    if: needs.version.outputs.release == 'true'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: personal-workbench-macos-arm64
+          path: artifacts
+
+      - name: Collect release assets
+        run: bash .github/scripts/collect-release-assets.sh "${{ needs.version.outputs.version }}" artifacts release
+
+      # tag 由这一步在当前提交上创建；tag 已存在时 version 任务就不会走到这里
+      - name: Create release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ needs.version.outputs.tag }}
+          name: ${{ needs.version.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          files: release/*
+          fail_on_unmatched_files: true
+          generate_release_notes: true

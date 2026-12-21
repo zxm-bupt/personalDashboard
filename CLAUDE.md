@@ -79,10 +79,16 @@ Linux 上需要 Swift 工具链和 sqlite3 头文件；这个工作区的 Linux 
 
 ## CI 和发版
 
-- `build-macos.yml`：推送 main / 手动 / 被 release.yml 调用。`release.yml`：只在 `v*` tag 上运行，先调用 build-macos.yml，
-  通过后由 `.github/scripts/collect-release-assets.sh` 检查 tag 和 `App/Info.plist` 版本一致、正好一个 DMG，再发布。
-- **版本号只在 `App/Info.plist`**（`CFBundleShortVersionString` 和 `CFBundleVersion`，和 Windows 版同号）。
+`.github/workflows/build-macos.yml`，**发布由版本号驱动，不要手动打 tag**（和 Windows 仓库同一套规则）：
+
+- 每次 push / PR：`version`（判断要不要发布）、`server`（Linux 上类型检查 + 测试同步服务器）、`build`（macOS 上测 Core、编 App、打 DMG）。
+- 推送到 `main` 时，`.github/scripts/release-version.sh` 看 `App/Info.plist` 的版本号：
+  - `v<版本号>` 还不存在 → 三个任务都通过后 `release` 任务打 tag、创建 Release（`personal-workbench_<版本>_macos-arm64.dmg`）。
+  - 已存在 → 只测试构建（DMG 在 artifact 里），不发布、不覆盖已有 Release。
+  - 低于已发布的最新版本、不是 X.Y.Z、或 `CFBundleVersion` 和 `CFBundleShortVersionString` 不一致 → CI 失败。
+- 所以：**要发新版本就把 `App/Info.plist` 两处版本号一起升再推送 main**（和 Windows 版同号）。
+- `concurrency` 串行，避免两次推送抢同一个版本。改规则后用临时 clone 跑一遍脚本的几种情况
+  （版本未变、升版本、PR、倒退、格式错误、两处不一致）。
 - runner 标签固定（`macos-26`、`ubuntu-24.04`）。镜像被淘汰时 job 会在几秒内被取消、没有任何步骤运行，
   原因只在 check-run 的注解里（`The configuration '…' is not supported`），重试前先看注解。
-- 发布中途失败会留下 tag：重打之前先删远端 tag（`git push origin :refs/tags/vX.Y.Z`）和不完整的 Release。
 - 测试失败时 CI 把失败的断言写成注解（日志需要登录才能看），用 API 读注解定位。

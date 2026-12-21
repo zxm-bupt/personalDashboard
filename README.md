@@ -55,16 +55,10 @@ cd server && node --test "test/**/*.test.ts"   # 同步服务器的测试（Node
 
 ## 发版
 
-推送到 `main` 时 GitHub Actions 会测试并构建 DMG（在运行页面底部的 Artifacts 里下载），但不会发布。
+发布由版本号驱动，不用手动打 tag：把 `App/Info.plist` 里的 `CFBundleShortVersionString` 和 `CFBundleVersion`
+一起改成新版本（和 Windows 版同号），推送到 `main`。CI 测试、构建都通过后会自动打 `v<版本号>` tag，
+并在 Release 里放一个 `personal-workbench_<版本>_macos-arm64.dmg`。
 
-发版时先把 `App/Info.plist` 里的 `CFBundleShortVersionString` 和 `CFBundleVersion` 改成新版本（和 Windows 版同号），
-提交推送后打 tag：
-
-```bash
-git tag -a v0.9.1 -m "v0.9.1"
-git push origin v0.9.1
-```
-
-Release 里会有一个 `personal-workbench_<版本>_macos-arm64.dmg`。tag 和 Info.plist 的版本号对不上时不会发布。
+只改代码、不升版本号时只测试和构建（DMG 在运行页面底部的 Artifacts 里），不会发布；版本号倒退时 CI 失败。
 
 安装包没有签名：第一次打开时在应用上右键选「打开」，或到「系统设置 → 隐私与安全性」里允许。
