@@ -19,9 +19,9 @@
 	<string>6.0</string>
 	<!-- 版本号只在这里维护（和 Windows 版同号）；release 流程检查 tag 和它一致 -->
 	<key>CFBundleShortVersionString</key>
-	<string>0.9.0</string>
+	<string>0.9.1</string>
 	<key>CFBundleVersion</key>
-	<string>0.9.0</string>
+	<string>0.9.1</string>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>zh_CN</string>
 	<key>LSMinimumSystemVersion</key>

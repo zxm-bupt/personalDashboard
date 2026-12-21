@@ -3,10 +3,9 @@
 #
 #   collect-release-assets.sh <tag，如 v0.8.1> <下载的产物目录> <输出目录>
 #
-# 1. tag 必须和三个版本号文件一致：避免忘了升版本号就打 tag，发出一个安装包里版本号对不上的 Release。
+# 1. tag 必须和 App/Info.plist 的版本号一致：避免忘了升版本号就打 tag，发出一个安装包里版本号对不上的 Release。
 # 2. DMG 必须正好一个，少了或多了都直接失败，不发出缺文件的 Release。
-# 3. 换成 ASCII 文件名：应用名是中文，Tauri 生成的 DMG 名会被去掉成 `_0.8.0_aarch64.dmg`，
-#    GitHub 也会改写资源名里的非 ASCII 字符。
+# 3. 统一成 ASCII 文件名（GitHub 会改写资源名里的非 ASCII 字符）。bundle-app.sh 已经用了这个名字，这里再保证一次。
 set -euo pipefail
 
 if [[ $# -ne 3 ]]; then
@@ -27,15 +26,9 @@ fail() {
 
 [[ "$TAG" == v* ]] || fail "tag “$TAG” 不是 v 开头"
 
-package_version="$(node -p "require('$ROOT/package.json').version")"
-tauri_version="$(node -p "require('$ROOT/src-tauri/tauri.conf.json').version")"
-cargo_version="$(sed -n 's/^version = "\(.*\)"$/\1/p' "$ROOT/src-tauri/Cargo.toml" | head -n 1)"
-
-for pair in "package.json=$package_version" "tauri.conf.json=$tauri_version" "Cargo.toml=$cargo_version"; do
-  file="${pair%%=*}"
-  value="${pair#*=}"
-  [[ "$value" == "$VERSION" ]] || fail "tag 是 $TAG，但 $file 里的版本号是 $value。先升版本号再打 tag。"
-done
+# 版本号只在 App/Info.plist（和 Windows 版同号）。publish 跑在 Linux 上，用 python 读 plist
+plist_version="$(python3 -c 'import plistlib,sys; print(plistlib.load(open(sys.argv[1],"rb"))["CFBundleShortVersionString"])' "$ROOT/App/Info.plist")"
+[[ "$plist_version" == "$VERSION" ]] || fail "tag 是 $TAG，但 App/Info.plist 里的版本号是 $plist_version。先升版本号再打 tag。"
 
 mkdir -p "$OUT"
 

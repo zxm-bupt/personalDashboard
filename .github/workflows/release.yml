@@ -1,7 +1,7 @@
 name: Release
 
-# 推送 v* tag 时：先构建 macOS，成功后由 publish 任务校验版本号、把 DMG 改成英文文件名，
-# 再发布到 Release。构建失败或版本号对不上都不会发布。
+# 推送 v* tag 时：先测试服务器、构建 SwiftUI 应用，成功后由 publish 任务校验版本号（App/Info.plist）、
+# 整理 DMG 文件名，再发布到 Release。构建失败或版本号对不上都不会发布。
 # Windows 版是独立项目（C# / WPF），不在这个仓库里构建。
 on:
   push:
@@ -14,7 +14,7 @@ permissions:
 jobs:
   macos:
     uses: ./.github/workflows/build-macos.yml
-    # 签名和公证用到的 APPLE_* secrets
+    # 设置了 APPLE_SIGNING_IDENTITY 时 bundle-app.sh 用它签名，否则 ad-hoc 签名
     secrets: inherit
 
   publish:
