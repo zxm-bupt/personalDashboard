@@ -88,7 +88,8 @@ sudo /opt/personal-workbench-sync/scripts/backup.sh
 
 ## 证书
 
-- 服务器证书有效期 5 年，CA 有效期 10 年。
+- 服务器证书有效期 825 天（macOS 不接受更长的 TLS 服务器证书），CA 有效期 10 年。早期版本签发的是 5 年证书，
+  重新执行 `install.sh` 会自动换成 825 天的新证书（CA 不变，各端不用重新配置）。
 - **服务器换了 IP、或者证书快过期**：在服务器上重新执行 `install.sh <新IP>`。它会沿用原来的 CA、只重新签发服务器证书，
   Mac 端只需要把服务器地址改成新 IP，CA 证书不用重新粘贴。
 - **CA 私钥可能泄露**：删除 `/etc/personal-workbench-sync/certs/` 后重新执行 `install.sh`，会生成全新的 CA，

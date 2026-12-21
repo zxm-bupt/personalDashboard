@@ -2,5 +2,11 @@ node_modules
 dist
 .DS_Store
 *.log
-src-tauri/target
-src-tauri/gen
+
+# SwiftPM
+.build/
+.swiftpm/
+*.xcodeproj/
+
+# 本地 Claude Code 会话记录
+.claude/

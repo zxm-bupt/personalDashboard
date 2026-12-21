@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- bundle id 和旧的 Tauri 版相同：沿用同一个数据目录、钥匙串条目和通知授权 -->
+	<key>CFBundleIdentifier</key>
+	<string>com.personal.workbench</string>
+	<key>CFBundleName</key>
+	<string>个人工作台</string>
+	<key>CFBundleDisplayName</key>
+	<string>个人工作台</string>
+	<key>CFBundleExecutable</key>
+	<string>PersonalWorkbench</string>
+	<key>CFBundleIconFile</key>
+	<string>AppIcon</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<!-- 版本号只在这里维护（和 Windows 版同号）；release 流程检查 tag 和它一致 -->
+	<key>CFBundleShortVersionString</key>
+	<string>0.9.1</string>
+	<key>CFBundleVersion</key>
+	<string>0.9.1</string>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>zh_CN</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>15.0</string>
+	<key>LSApplicationCategoryType</key>
+	<string>public.app-category.productivity</string>
+	<key>NSHighResolutionCapable</key>
+	<true/>
+	<key>NSPrincipalClass</key>
+	<string>NSApplication</string>
+	<!--
+		番茄钟通知的默认样式设为“提醒”（Alerts）：通知常驻到用户处理，并一直显示“开始休息 / 开始专注”按钮。
+		“横幅”样式会隐藏按钮。只影响首次登记通知时的默认值。
+	-->
+	<key>NSUserNotificationAlertStyle</key>
+	<string>alert</string>
+	<!--
+		关闭 App Transport Security（ATS）。ATS 会在我们自己的证书校验之外再按系统规则检查一遍，
+		而同步服务器只有 IP、证书由自建 CA 签发，过不了它（ATS 的例外只能按域名配置，不支持 IP）。
+		安全性不受影响：同步请求的证书校验完全由 PinnedHTTPSTransport / CertificateVerification 负责，
+		只信任粘贴的 CA、地址必须一致，系统根证书不参与。应用里没有其他网络请求。
+	-->
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsArbitraryLoads</key>
+		<true/>
+	</dict>
+</dict>
+</plist>

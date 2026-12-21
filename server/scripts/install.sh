@@ -66,7 +66,16 @@ chmod 700 "$DATA_DIR"
 
 echo "==> 证书"
 CERTS="$CONF_DIR/certs"
-if [[ -f "$CERTS/server.key" ]] && openssl x509 -in "$CERTS/server.crt" -noout -ext subjectAltName 2>/dev/null | grep -q "IP Address:$IP"; then
+# 有效期（天）超过 825 天的旧证书（早期版本签发 1825 天）macOS 不接受，需要重新签发
+cert_days() {
+  local start end
+  start=$(date -d "$(openssl x509 -in "$1" -noout -startdate | cut -d= -f2)" +%s) || return 1
+  end=$(date -d "$(openssl x509 -in "$1" -noout -enddate | cut -d= -f2)" +%s) || return 1
+  echo $(( (end - start) / 86400 ))
+}
+if [[ -f "$CERTS/server.key" ]] \
+  && openssl x509 -in "$CERTS/server.crt" -noout -ext subjectAltName 2>/dev/null | grep -q "IP Address:$IP" \
+  && [[ "$(cert_days "$CERTS/server.crt" || echo 99999)" -le 825 ]]; then
   echo "沿用已有的服务器证书"
 else
   bash "$SRC_DIR/scripts/gen-cert.sh" "$IP" "$CERTS"

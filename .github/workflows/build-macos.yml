@@ -1,11 +1,10 @@
 name: Build macOS
 
-# Builds and uploads the DMG as an artifact. Tags don't trigger this directly:
-# release.yml calls it (workflow_call) and publishes once the build succeeds.
+# 推送到 main 或手动运行：测试同步服务器（Linux）和 WorkbenchCore，编译 SwiftUI 应用并打 DMG（artifact）。
+# 打 tag 时不直接触发：release.yml 通过 workflow_call 调用它，构建通过后再发布。
 on:
   workflow_dispatch:
   workflow_call:
-
   push:
     branches:
       - main
@@ -14,70 +13,59 @@ permissions:
   contents: read
 
 jobs:
-  build-macos:
-    # Newest GA image (macos-14 was retired on 2026-11-02). Pinned rather than
-    # macos-latest, which points here today but moves to the next macOS without
-    # notice, so the image (and its Xcode) can't change under a release.
-    runs-on: macos-26
-
+  server:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: server
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup Rust
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: aarch64-apple-darwin
-
-      - name: Cache Rust
-        uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: "src-tauri -> target"
-
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v4
-        with:
-          version: 11
-
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
-          node-version: 22
-          cache: pnpm
+          node-version: 24
 
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+      # 服务器零运行时依赖，只在 CI 里临时装类型检查需要的两个包
+      - name: Type check
+        run: |
+          npm install --no-save --no-package-lock typescript@~6.0.2 @types/node@^24.13.3
+          npx tsc -p tsconfig.json
 
-      - name: Web lint
-        run: pnpm lint
+      - name: Test
+        run: node --test "test/**/*.test.ts"
 
-      - name: Build Tauri macOS ARM64
+  build:
+    # 最新的 GA arm64 镜像；固定标签而不用 macos-latest，避免镜像（和 Xcode）在发布中途变化
+    runs-on: macos-26
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Toolchain
+        run: |
+          swift --version
+          xcodebuild -version
+
+      # 测试日志要登录才能看：失败时把失败的测试和断言写成注解，在运行摘要页公开可见
+      - name: Test WorkbenchCore
         shell: bash
         run: |
-          if [ -n "$APPLE_CERTIFICATE" ]; then
-            echo "Building signed and notarized macOS app"
-            pnpm tauri build --target aarch64-apple-darwin
-          else
-            echo "Building unsigned macOS app"
-            unset APPLE_CERTIFICATE
-            unset APPLE_CERTIFICATE_PASSWORD
-            unset APPLE_SIGNING_IDENTITY
-            unset APPLE_ID
-            unset APPLE_PASSWORD
-            unset APPLE_TEAM_ID
-            pnpm tauri build --target aarch64-apple-darwin
+          set -o pipefail
+          if ! swift test 2>&1 | tee test.log; then
+            grep -E "✘|error:|Expectation failed|recorded an issue" test.log | head -n 40 | while IFS= read -r line; do
+              echo "::error::${line}"
+            done
+            exit 1
           fi
-        env:
-          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
-          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
-          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
-          APPLE_ID: ${{ secrets.APPLE_ID }}
-          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+
+      - name: Build app and DMG
+        run: scripts/bundle-app.sh dist
 
       - name: Upload DMG artifact
         uses: actions/upload-artifact@v4
         with:
           name: personal-workbench-macos-arm64
-          path: src-tauri/target/aarch64-apple-darwin/release/bundle/dmg/*.dmg
+          path: dist/*.dmg
           if-no-files-found: error

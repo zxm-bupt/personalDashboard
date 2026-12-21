@@ -18,6 +18,9 @@ fi
 
 IP="$1"
 OUT="${2:-./certs}"
+# 服务器证书有效期不能超过 825 天：macOS 拒绝更长的 TLS 服务器证书（报“证书不符合规格”），
+# Windows 和 rustls 不限制。CA 仍然 10 年；证书快过期时重新运行本脚本即可，CA 不变、各端不用重新配置。
+SERVER_DAYS=825
 
 if [[ ! "$IP" =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ && "$IP" != *:* ]]; then
   echo "“$IP”不像是 IP 地址。这个脚本为 IP 签发证书；有域名的话应该用 Let's Encrypt。" >&2
@@ -71,7 +74,7 @@ echo "为 ${IP} 签发服务器证书……"
 openssl req -new -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes \
   -keyout "$OUT/server.key" -out "$WORK/server.csr" -config "$WORK/server.cnf" 2>/dev/null
 openssl x509 -req -in "$WORK/server.csr" -CA "$OUT/ca.crt" -CAkey "$OUT/ca.key" \
-  -set_serial "0x$(openssl rand -hex 16)" -days 1825 \
+  -set_serial "0x$(openssl rand -hex 16)" -days "$SERVER_DAYS" \
   -extfile "$WORK/server.cnf" -extensions server_ext -out "$OUT/server.crt" 2>/dev/null
 
 # 服务端发送完整证书链
